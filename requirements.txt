@@ -1,0 +1,7 @@
+streamlit
+pypdf
+pymupdf
+winocr
+pillow
+scikit-learn
+ollama
