@@ -1,34 +1,36 @@
-
 import os
-from pdf_reader import extract_text
+from pypdf import PdfReader
+import fitz
+from pdf_reader import run_ocr
 from text_chunker import create_chunks
 from database import create_database, save_chunks
 
 
 def ingest_pdf(pdf_path, document_name=None):
-
-    print("Reading PDF...")
-    text = extract_text(pdf_path)
-
-    print("Creating chunks...")
-    chunks = create_chunks(
-        text,
-        chunk_size=200,
-        overlap=30
-    )
-
-    print("Creating database...")
-    create_database()
-
-    print("Saving chunks...")
     if document_name is None:
         document_name = os.path.basename(pdf_path)
 
-    save_chunks(chunks, document_name)
+    os.makedirs("data", exist_ok=True)
+    reader = PdfReader(pdf_path)
+    fitz_doc = None
+    chunks_with_pages = []
 
-    print("Ingestion completed successfully!")
-    print("Total chunks saved:", len(chunks))
+    for page_num, page in enumerate(reader.pages, start=1):
+        text = page.extract_text() or ""
 
+        if len(text.strip()) < 20:
+            if fitz_doc is None:
+                fitz_doc = fitz.open(pdf_path)
+            pix = fitz_doc[page_num - 1].get_pixmap(dpi=250)
+            text = run_ocr(pix.tobytes("png")) or ""
 
-if __name__ == "__main__":
-    ingest_pdf("data/sample.pdf")
+        if text.strip():
+            page_chunks = create_chunks(text, chunk_size=150, overlap=30)
+            for ch in page_chunks:
+                chunks_with_pages.append((page_num, ch))
+
+    if fitz_doc:
+        fitz_doc.close()
+
+    create_database()
+    save_chunks(chunks_with_pages, document_name)
