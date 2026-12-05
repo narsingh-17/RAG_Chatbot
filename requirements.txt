@@ -1,7 +1,7 @@
 streamlit
 pypdf
 pymupdf
-winocr
 pillow
 scikit-learn
-ollama
+pytesseract
+winocr; sys_platform == 'win32'
